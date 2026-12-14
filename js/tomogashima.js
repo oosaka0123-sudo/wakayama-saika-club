@@ -1,30 +1,79 @@
-/* Tomogashima hourly marine forecast: measured values are never simulated. */
-(function () {
-  "use strict";
-  var root = document.querySelector(".tw-dashboard");
-  if (!root) return;
-  var $ = function (id) { return document.getElementById(id); };
-  var hours = Array.from({length:13}, function (_, i) { return i + 5; });
-  var startDate = jstDate(0);
-  var selectedDay = 0;
-  var selectedHour = Math.max(5, Math.min(17, new Date(Date.now() + 9 * 3600000).getUTCHours()));
-  var meteo = null, marine = null, lastLoaded = 0;
-  var loading = false;
-  var svgNS = "http://www.w3.org/2000/svg";
-  var scroller = $("tw-scroller");
-  var graph = $("tw-combo-chart");
-  var status = $("tw-status");
-  var dateLabel = $("tw-date");
 
-  function jstDate(days) {
-    return new Date(Date.now() + (9 + 24 * days) * 3600000).toISOString().slice(0, 10);
+/* 既存サイトのアダプターが、JST日付ごとの正規化済み予報を渡す。
+ KSGraphs.mount(root,{days:[{date:'YYYY-MM-DD',slots:[{hour:4,wave_m:null,period_s:null,wind_ms:null,wind_arrow:'',wind_direction:'',weather_icon:'',tide_cm:null,rain_mm:null,rain_pct:null,temp_c:null}],tide_hourly_cm:[],high:[],low:[],tide_cycle:'',tide_source:'',wave_source:'',data_state:'モデル予報'}]})
+ slots.hour は JST 0〜23、high/low は [{time:'HH:MM',height_cm:数値}]。
+ days の date で今日・明日・明後日を特定する。未知値は null。取得元・観測所名は実際の値だけ渡す。
+*/
+window.KSGraphs=(()=>{
+ const NS='http://www.w3.org/2000/svg',C={wave:'#0b8ca3',wind:'#f67a3a',tide:'#53d0df',rain:'#479be4',red:'#EF4444',grid:'#8fb5c4',text:'#edf5f6',muted:'#9cc6d2'};
+ const dateFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
+ const timeFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ const dateKey=d=>{const p=Object.fromEntries(dateFmt.formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`};
+ const num=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))?Number(v):null;
+ const nonneg=v=>{const n=num(v);return n!==null&&n>=0?n:null};
+ const fmt=(v,d=1)=>v===null?'—':v.toFixed(d);
+ const add=(svg,tag,attrs={},text)=>{const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text!==undefined)e.textContent=text;svg.append(e);return e};
+ const text=(svg,x,y,t,attrs={})=>add(svg,'text',{x,y,fill:C.text,'font-size':10,'text-anchor':'middle',...attrs},t);
+ const line=(svg,x1,y1,x2,y2,attrs={})=>add(svg,'line',{x1,y1,x2,y2,...attrs});
+ const init=(svg,w,h)=>{svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('width',w);svg.setAttribute('height',h)};
+ const pathRuns=(svg,arr,x,y,color,width=3)=>{let run=[];const flush=()=>{if(run.length>1)add(svg,'polyline',{points:run.join(' '),fill:'none',stroke:color,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round'});else if(run.length===1){const [cx,cy]=run[0].split(',');add(svg,'circle',{cx,cy,r:2,fill:color})}run=[]};arr.forEach((v,i)=>v===null?flush():run.push(`${x(i)},${y(v)}`));flush()};
+ function mount(root,payload={}){
+  if(!root)throw Error('KS graph root required');if(root.__ksg)root.__ksg.destroy();
+  const q=s=>root.querySelector(s),views=[...root.querySelectorAll('[data-scroll]')],abort=new AbortController(),on=(el,event,fn,opts={})=>el.addEventListener(event,fn,{...opts,signal:abort.signal});
+  let day=0,selected=0,slots=[],current={},sync=false,col=40,axis=58,w=680,data=payload,raf=0;
+  const x=i=>col*(i+.5),scrollToAll=left=>{sync=true;views.forEach(v=>{if(Math.abs(v.scrollLeft-left)>.5)v.scrollLeft=left});cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>sync=false)};
+  function table(labelEl,bodyEl,rows){labelEl.replaceChildren();bodyEl.replaceChildren();bodyEl.style.gridTemplateColumns=`repeat(${slots.length},${col}px)`;
+   rows.forEach(([label,unit,render])=>{const h=document.createElement('div');h.className='ksg-cell';h.append(document.createTextNode(label));if(unit){const s=document.createElement('small');s.textContent=unit;h.append(s)}labelEl.append(h);
+    slots.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.className='ksg-cell';b.dataset.index=i;b.setAttribute('aria-current',String(i===selected));if((label==='波高'&&s.wave_m>3)||(label==='風速'&&s.wind_ms>15))b.dataset.over='true';const value=render(s,i);if(value instanceof Node)b.append(value);else b.textContent=value;b.setAttribute('aria-label',`${s.hour}時 ${label} ${b.textContent} ${unit}`);bodyEl.append(b)})});}
+  const clock=s=>String(s.hour).padStart(2,'0')+'時';
+  const stack=(a,b,cls='')=>{const f=document.createDocumentFragment(),u=document.createElement('span'),v=document.createElement('small');u.textContent=a||'—';v.textContent=b||'';if(cls){u.className='ksg-arrow';v.className='ksg-dir'}f.append(u,v);return f};
+  function waveChart(){const a=q('[data-wave-axis]'),s=q('[data-wave]'),h=190,top=42,bottom=184;init(a,axis,h);init(s,w,h);const y=(v,cap)=>bottom-(bottom-top)*Math.min(v/cap,1);
+   add(s,'rect',{x:col*selected,y:0,width:col,height:h,fill:'#f45d43',opacity:.12});
+   text(a,axis*.23,top-12,'m',{fill:'#9aeaff','font-size':9});text(a,axis*.72,top-12,'m/s',{fill:'#ffc08a','font-size':9});
+   for(let i=0;i<=6;i++){const yy=y(i*.5,3);text(a,axis*.23,yy+3,(i*.5).toFixed(1),{fill:'#9aeaff'});text(a,axis*.72,yy+3,(i*2.5).toFixed(1),{fill:'#ffc08a'});line(s,0,yy,w,yy,{stroke:C.grid,opacity:.23,'stroke-dasharray':'3 5'})}
+   slots.forEach((v,i)=>{line(s,x(i),top,x(i),bottom,{stroke:C.grid,opacity:.14});text(s,x(i),24,v.weather_icon||'—',{'font-size':16});if(v.wave_m!==null){const yy=y(v.wave_m,3),b=add(s,'rect',{x:x(i)-Math.min(col-6,29)/2,y:yy,width:Math.min(col-6,29),height:bottom-yy,rx:2,fill:v.wave_m>3?C.red:C.wave});add(b,'title',{},`${v.wave_m}m`)}});
+   line(s,x(selected),35,x(selected),bottom,{stroke:'#fff','stroke-dasharray':'3 6',opacity:.6});
+   const wind=slots.map(v=>v.wind_ms);for(let i=1;i<wind.length;i++){if(wind[i-1]===null||wind[i]===null)continue;const a=wind[i-1],b=wind[i],xa=x(i-1),xb=x(i),ya=y(a,15),yb=y(b,15);if(a>15&&b>15){line(s,xa,ya,xb,yb,{stroke:C.red,'stroke-width':3,'stroke-linecap':'round'});}else if(a>15||b>15){const crossing=xa+(xb-xa)*(15-a)/(b-a);line(s,xa,ya,crossing,top,{stroke:a>15?C.red:C.wind,'stroke-width':3,'stroke-linecap':'round'});line(s,crossing,top,xb,yb,{stroke:b>15?C.red:C.wind,'stroke-width':3,'stroke-linecap':'round'});}else line(s,xa,ya,xb,yb,{stroke:C.wind,'stroke-width':3,'stroke-linecap':'round'});}
+   wind.forEach((v,i)=>{if(v===null)return;const p=add(s,'circle',{cx:x(i),cy:y(v,15),r:i===selected?4:2,fill:v>15?C.red:C.wind,stroke:i===selected?'#fff':'none','stroke-width':1.5});add(p,'title',{},`${v}m/s`);if(i===selected)text(s,Math.max(24,Math.min(w-24,x(i))),Math.max(35,y(v,15)-10),fmt(v)+'m/s',{fill:v>15?C.red:'#fcebcf','font-size':10,'font-weight':700})});
   }
-  function dateForDay() {
-    return new Date(startDate + "T00:00:00Z").getTime() + selectedDay * 86400000;
+  const events=arr=>(Array.isArray(arr)?arr:[]).filter(e=>e&&/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)&&num(e.height_cm)!==null);
+  function tideChart(){const a=q('[data-tide-axis]'),s=q('[data-tide]'),h=200,top=45,bottom=182;init(a,axis,h);init(s,w,h);
+   const hi=events(current.high),lo=events(current.low),levels=slots.map(v=>v.tide_cm),rain=slots.map(v=>v.rain_mm),full=Array.isArray(current.tide_hourly_cm)?current.tide_hourly_cm.map(num).filter(v=>v!==null):[];
+   const all=[...full,...levels.filter(v=>v!==null),...hi.concat(lo).map(e=>num(e.height_cm))],min=all.length?Math.min(...all)-8:0,max=all.length?Math.max(...all)+8:150,range=Math.max(10,max-min),yt=v=>bottom-(v-min)/range*(bottom-top),rainMax=Math.max(1,...rain.filter(v=>v!==null));
+   text(a,axis*.25,top-13,'cm',{fill:C.tide});text(a,axis*.75,top-13,'mm',{fill:C.rain});
+   for(let i=0;i<3;i++){const v=min+range*i/2,yy=yt(v),ry=bottom-i*43;text(a,axis*.25,yy+3,all.length?Math.round(v):'—',{fill:C.tide});text(a,axis*.75,ry+3,fmt(rainMax*i/2),{fill:C.rain});line(s,0,yy,w,yy,{stroke:C.grid,opacity:.18,'stroke-dasharray':'3 5'})}
+   add(s,'rect',{x:col*selected,y:0,width:col,height:h,fill:'#f45d43',opacity:.12});
+   slots.forEach((v,i)=>{line(s,x(i),top,x(i),bottom,{stroke:C.grid,opacity:.11});if(v.rain_mm!==null&&v.rain_mm>0){const bh=v.rain_mm/rainMax*86,b=add(s,'rect',{x:x(i)-Math.min(col-10,28)/2,y:bottom-bh,width:Math.min(col-10,28),height:bh,rx:2,fill:C.rain,opacity:.86});add(b,'title',{},v.rain_mm+'mm')}});
+   let run=[];const flush=()=>{if(run.length>1){const points=run.map(i=>`${x(i)} ${yt(levels[i])}`);add(s,'path',{d:`M${x(run[0])} ${bottom} L${points.join(' L')} L${x(run.at(-1))} ${bottom} Z`,fill:C.tide,opacity:.10})}run=[]};levels.forEach((v,i)=>v===null?flush():run.push(i));flush();
+   pathRuns(s,levels,x,yt,C.tide);line(s,x(selected),32,x(selected),bottom,{stroke:'#fff','stroke-dasharray':'3 6',opacity:.65});
+   for(const [kind,list,color] of [['満潮',hi,'#f6aa65'],['干潮',lo,'#f4dc9d']])for(const e of list){const [hh,mm]=e.time.split(':').map(Number),hour=hh+mm/60;if(hour<4||hour>20)continue;const xx=col*(hour-4+.5),yy=yt(num(e.height_cm)),labelY=yy<76?yy+15:yy-18;add(s,'circle',{cx:xx,cy:yy,r:3.8,fill:color,stroke:'#082331'});text(s,xx,labelY,kind,{fill:color});text(s,xx,labelY+10,e.time,{fill:color,'font-size':8.5})}
+   if(day===0){const [hh,mm]=timeFmt.format(new Date()).split(':').map(Number),hour=hh+mm/60;if(hour>=4&&hour<=20){const idx=Math.min(15,Math.floor(hour)-4),fraction=hour-(idx+4),v=levels[idx],next=levels[idx+1];if(v!==null&&next!==null){const xx=col*(hour-4+.5),yy=yt(v+(next-v)*fraction);add(s,'circle',{cx:xx,cy:yy,r:5.5,fill:'#f43827',stroke:'#fff','stroke-width':2})}}}
+   const v=slots[selected],left=Math.max(1,Math.min(w-125,x(selected)-62));for(const [dx,bw,bg,value] of [[0,58,'#5bd0e1',v.tide_cm===null?'—':fmt(v.tide_cm,0)+'cm'],[62,62,'#77b8f3',v.rain_mm===null?'—':fmt(v.rain_mm)+'mm']]){add(s,'rect',{x:left+dx,y:5,width:bw,height:24,rx:5,fill:bg});text(s,left+dx+bw/2,21,value,{fill:'#062a37','font-weight':700,'font-size':11})}if(v.tide_cm!==null)add(s,'circle',{cx:x(selected),cy:yt(v.tide_cm),r:4.3,fill:C.tide,stroke:'#fff','stroke-width':1.6});
+   const available=rain.filter(v=>v!==null);q('[data-rain-state]').textContent=!available.length?'降水データ未取得':`${available.length===slots.length?'表示範囲合計':'取得済み分合計'} ${fmt(available.reduce((a,b)=>a+b,0))}mm${available.length===slots.length?'':`（${available.length}/${slots.length}時間）`}`;
+   q('[data-cycle]').textContent='潮回り：'+(current.tide_cycle||'—');const list=a=>a.map(e=>`${e.time} ${e.height_cm}cm`).join('・')||'—';q('[data-events]').textContent=`${current.date||''}　満潮 ${list(hi)}　干潮 ${list(lo)}`;
   }
-  function dateKey() {
-    return new Date(dateForDay()).toISOString().slice(0, 10);
-  }
+  function redraw(){const left=views[0].scrollLeft;waveChart();tideChart();table(q('[data-wave-labels]'),q('[data-wave-table]'),[['時刻','',clock],['波高','m',s=>fmt(s.wave_m)],['周期','秒',s=>fmt(s.period_s)],['風速','m/s',s=>fmt(s.wind_ms)],['風向','',s=>stack(s.wind_arrow,s.wind_direction,'direction')]]);table(q('[data-tide-labels]'),q('[data-tide-table]'),[['時刻','',clock],['潮位','cm',s=>fmt(s.tide_cm,0)],['降水','mm',s=>fmt(s.rain_mm)],['確率','%',s=>fmt(s.rain_pct,0)],['気温','℃',s=>fmt(s.temp_c)]]);scrollToAll(left)}
+  function loadDay(reset=true){const key=dateKey(new Date(Date.now()+day*86400000));current=(Array.isArray(data.days)?data.days:[]).find(d=>d.date===key)||{date:key};const byHour=new Map((Array.isArray(current.slots)?current.slots:[]).map(s=>[Number(s.hour),s]));slots=Array.from({length:17},(_,i)=>{const hour=i+4,v=byHour.get(hour)||{};const p=nonneg(v.rain_pct);return {...v,hour,wave_m:nonneg(v.wave_m),period_s:nonneg(v.period_s),wind_ms:nonneg(v.wind_ms),tide_cm:num(v.tide_cm??current.tide_hourly_cm?.[hour]),rain_mm:nonneg(v.rain_mm),rain_pct:p!==null&&p<=100?p:null,temp_c:num(v.temp_c)}});col=Math.max(40,Math.floor((root.clientWidth-axis)/17));root.style.setProperty('--col',col+'px');w=slots.length*col;
+   if(reset){const hh=Number(timeFmt.format(new Date()).split(':')[0]);selected=day===0?Math.min(16,Math.max(0,hh-4)):0}root.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.day)===day)));q('[data-state]').textContent=current.date+' '+(current.data_state|| (slots.some(s=>s.wave_m!==null||s.wind_ms!==null)?'モデル予報':'予報データ未取得'));q('[data-credit]').textContent=[current.wave_source,current.tide_source].filter(Boolean).join(' ／ ');redraw();if(reset)scrollToAll(Math.max(0,(selected-2)*col))}
+  views.forEach(v=>{on(v,'scroll',()=>{if(!sync)scrollToAll(v.scrollLeft)},{passive:true});on(v,'keydown',e=>{if(e.target!==v||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();selected=e.key==='Home'?0:e.key==='End'?16:Math.max(0,Math.min(16,selected+(e.key==='ArrowRight'?1:-1)));redraw();scrollToAll(Math.max(0,(selected-2)*col))})});
+  on(root,'click',e=>{const d=e.target.closest('[data-day]'),b=e.target.closest('[data-index]'),g=e.target.closest('[data-wave],[data-tide]');if(d){day=Number(d.dataset.day);loadDay();return}if(b){selected=Number(b.dataset.index);redraw();return}if(g){const pos=e.clientX-g.getBoundingClientRect().left;selected=Math.max(0,Math.min(16,Math.floor(pos/col)));redraw()}});
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>loadDay(false)):null;if(observer)observer.observe(root);loadDay();const api={update(p){data=p||{};loadDay(false)},destroy(){abort.abort();if(observer)observer.disconnect();cancelAnimationFrame(raf);delete root.__ksg}};root.__ksg=api;return api;
+ }
+ return {mount};
+})();
+// 接続例：既存のデータ取得処理の完了後に呼ぶ。サンプル値は本番に表示しない。
+// const graphs = KSGraphs.mount(document.querySelector('#ks-graphs'), normalizedForecast);
+// graphs.update(normalizedForecast); // 既存の更新処理から呼ぶ
+
+
+/* WSC adapter: existing Open-Meteo marine/weather sources; no tide station configured. */
+(function(){
+  "use strict";
+  var root=document.getElementById("ks-graphs");
+  if(!root)return;
+  var status=document.getElementById("tw-status");
+  var meteo=null,marine=null,lastLoaded=0,loading=false;
+  function jstDate(days){return new Date(Date.now()+(9+24*days)*3600000).toISOString().slice(0,10);}
   function num(value) {
     return typeof value === "number" && isFinite(value) ? value : null;
   }
@@ -57,174 +106,7 @@
     if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧️";
     return "🌦️";
   }
-  function points() {
-    var date = dateKey();
-    return hours.map(function (hour) {
-      var iso = date + "T" + String(hour).padStart(2, "0") + ":00";
-      var w = forecastHour(meteo, iso);
-      var m = forecastHour(marine, iso);
-      return {
-        hour: hour,
-        weather: num(w.weather_code),
-        wave: num(m.wave_height),
-        period: num(m.wave_period),
-        wind: num(w.wind_speed_10m),
-        gust: num(w.wind_gusts_10m),
-        direction: num(w.wind_direction_10m)
-      };
-    });
-  }
-  function node(tag, className, txt) {
-    var elem = document.createElement(tag);
-    if (className) elem.className = className;
-    if (txt !== undefined) elem.textContent = String(txt);
-    return elem;
-  }
-  function svgElem(tag, attrs, txt) {
-    var elem = document.createElementNS(svgNS, tag);
-    Object.keys(attrs || {}).forEach(function (key) { elem.setAttribute(key, attrs[key]); });
-    if (txt !== undefined) elem.textContent = String(txt);
-    return elem;
-  }
-  function updateTitle() {
-    var d = new Date(dateForDay());
-    var week = ["日","月","火","水","木","金","土"][d.getUTCDay()];
-    dateLabel.textContent = (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日（" + week + "）";
-    $("tw-prev").disabled = selectedDay === 0;
-    $("tw-next").disabled = selectedDay === 2;
-  }
-  function renderTable(rows) {
-    var ids = ["tw-hours-row","tw-wave-row","tw-period-row","tw-wind-row","tw-gust-row","tw-direction-row"];
-    ids.forEach(function (id) {
-      var row = $(id);
-      while (row.children.length > 1) row.lastChild.remove();
-    });
-    var weatherStrip = $("tw-weather-strip");
-    weatherStrip.replaceChildren(node("div","tw-weather-title","天気"));
-    rows.forEach(function (p) {
-      var sel = p.hour === selectedHour;
-      var th = node("th",sel?"tw-selected":"");
-      th.scope = "col";
-      var btn = node("button","",p.hour + ":00");
-      btn.type = "button";
-      btn.setAttribute("aria-label",p.hour + "時の予報を選択");
-      btn.setAttribute("aria-pressed", String(sel));
-      btn.addEventListener("click", function () { chooseHour(p.hour); });
-      th.appendChild(btn);
-      $("tw-hours-row").appendChild(th);
 
-      var small = node("small","",p.hour + ":00");
-      var icon = node("span","",weatherIcon(p.weather,p.hour));
-      var w = node("div",sel?"is-selected":"");
-      w.append(small, icon);
-      weatherStrip.appendChild(w);
-
-      [["tw-wave-row", fmt(p.wave,1)],["tw-period-row",fmt(p.period,1)],
-       ["tw-wind-row",fmt(p.wind,1)],["tw-gust-row",fmt(p.gust,1)]].forEach(function (item) {
-        $(item[0]).appendChild(node("td",sel?"tw-selected":"",item[1]));
-      });
-      var direction = node("td",sel?"tw-selected":"");
-      if (p.direction === null) direction.textContent = "—";
-      else {
-        var arrow = node("span","tw-direction-arrow","↑");
-        arrow.style.transform = "rotate(" + ((p.direction + 180) % 360) + "deg)";
-        arrow.style.display = "inline-block";
-        var directionName = node("span","tw-direction-label",compass(p.direction));
-        direction.append(arrow,directionName);
-      }
-      $("tw-direction-row").appendChild(direction);
-    });
-  }
-  function renderGraph(rows) {
-    graph.replaceChildren();
-    var WIDTH = 1080, left = 144, step = 72, top = 50, bottom = 281;
-    var validWave = rows.map(function (r) { return r.wave; }).filter(function (v) { return v !== null; });
-    var validWind = rows.map(function (r) { return r.wind; }).filter(function (v) { return v !== null; });
-    var maxWave = validWave.length ? Math.max.apply(null,validWave) : 0;
-    var maxWind = validWind.length ? Math.max.apply(null,validWind) : 0;
-    var waveAxis = Math.max(1,Math.ceil(maxWave*1.18*2)/2);
-    var windAxis = Math.max(8,Math.ceil(maxWind*1.18/2)*2);
-    var yWave = function (v) { return bottom - v / waveAxis * (bottom - top); };
-    var yWind = function (v) { return bottom - v / windAxis * (bottom - top); };
-    var cx = function (i) { return left + 36 + i*step; };
-
-    graph.appendChild(svgElem("title",{},"友ヶ島灯台 5時から17時の波高と風速"));
-    graph.appendChild(svgElem("desc",{},"水色の縦棒が波高（左軸m）、オレンジの線が風速（右軸m/s）。時間別の正確な数値は直下の表で確認できます。"));
-    graph.appendChild(svgElem("text",{x:12,y:23,fill:"#6ee4ff","font-size":14,"font-weight":700},"波高（m）"));
-    graph.appendChild(svgElem("text",{x:1068,y:23,fill:"#ff9b4b","font-size":14,"text-anchor":"end","font-weight":700},"風速（m/s）"));
-    for (var n=0;n<=4;n++) {
-      var yy = bottom - n*(bottom-top)/4;
-      graph.appendChild(svgElem("line",{x1:left,y1:yy,x2:1080,y2:yy,stroke:"#2f5368","stroke-width":1,"stroke-dasharray":n===0?"":"4 5"}));
-      graph.appendChild(svgElem("text",{x:132,y:yy+5,fill:"#8ee7ff","text-anchor":"end","font-size":13},(waveAxis*n/4).toFixed(1)));
-      graph.appendChild(svgElem("text",{x:1071,y:yy+5,fill:"#ffaf71","text-anchor":"end","font-size":13},(windAxis*n/4).toFixed(n===0?0:0)));
-    }
-    rows.forEach(function (p,i) {
-      var x = cx(i);
-      if (p.hour === selectedHour) {
-        graph.appendChild(svgElem("rect",{x:x-35,y:top-3,width:70,height:bottom-top+17,fill:"#ff7b2240"}));
-      }
-      if (p.wave !== null) {
-        var y = yWave(p.wave);
-        graph.appendChild(svgElem("rect",{x:x-22,y:y,width:44,height:Math.max(0,bottom-y),rx:3,fill:p.hour===selectedHour?"#43eeff":"#16b5e4",opacity:.88}));
-      }
-      graph.appendChild(svgElem("text",{x:x,y:317,fill:p.hour===selectedHour?"#ffa756":"#c5deec","text-anchor":"middle","font-size":13,"font-weight":p.hour===selectedHour?900:650},p.hour+":00"));
-    });
-    var segments = [], segment = [];
-    rows.forEach(function (p,i) {
-      if (p.wind === null) { if(segment.length) segments.push(segment); segment=[]; }
-      else segment.push({x:cx(i), y:yWind(p.wind), point:p});
-    });
-    if(segment.length) segments.push(segment);
-    segments.forEach(function (part) {
-      if (part.length<2) return;
-      var d = part.map(function (p,i) { return (i?"L":"M") + p.x+" "+p.y; }).join(" ");
-      graph.appendChild(svgElem("path",{d:d,fill:"none",stroke:"#ff8b31","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}));
-    });
-    rows.forEach(function (p,i) {
-      if (p.wind !== null) {
-        graph.appendChild(svgElem("circle",{cx:cx(i),cy:yWind(p.wind),r:p.hour===selectedHour?7:4.5,stroke:"#fff",fill:"#ff8b31","stroke-width":p.hour===selectedHour?3:1.4}));
-      }
-    });
-    var selected = rows.find(function (p) {return p.hour===selectedHour;});
-    if (selected) {
-      var idx=hours.indexOf(selectedHour), x=cx(idx);
-      graph.appendChild(svgElem("line",{x1:x,y1:top,x2:x,y2:bottom,stroke:"#eaf9ff","stroke-width":1.5,"stroke-dasharray":"5 6",opacity:.72}));
-      if(selected.wind!==null) {
-        var y1 = Math.max(47,yWind(selected.wind)-17);
-        graph.appendChild(svgElem("text",{x:x,y:y1,fill:"#ffb27a","font-size":16,"font-weight":900,"text-anchor":"middle","paint-order":"stroke",stroke:"#05263b","stroke-width":5},fmt(selected.wind,1)+" m/s"));
-      }
-      if(selected.wave!==null) {
-        var yw = Math.min(bottom-10,yWave(selected.wave)+25);
-        graph.appendChild(svgElem("text",{x:x,y:yw,fill:"#bcfaff","font-size":15,"font-weight":900,"text-anchor":"middle","paint-order":"stroke",stroke:"#05263b","stroke-width":5},fmt(selected.wave,1)+" m"));
-      }
-    }
-    graph.onclick = function (event) {
-      var bounds = graph.getBoundingClientRect();
-      var coordinate = (event.clientX-bounds.left)/bounds.width*WIDTH;
-      var index = Math.floor((coordinate-left)/step);
-      if (index>=0&&index<13) chooseHour(hours[index]);
-    };
-  }
-  function keepSelectedHourVisible() {
-    var index = hours.indexOf(selectedHour);
-    var scale = scroller.querySelector(".tw-rail").getBoundingClientRect().width / 1080;
-    var centerX = (144 + (index + 0.5) * 72) * scale;
-    scroller.scrollLeft = Math.max(0, centerX - scroller.clientWidth / 2);
-  }
-  function chooseHour(hour) {
-    selectedHour = hour;
-    render();
-    keepSelectedHourVisible();
-  }
-  function render() {
-    updateTitle();
-    var rows = points();
-    renderTable(rows);
-    renderGraph(rows);
-    if (meteo || marine) {
-      $("tw-updated").textContent = "予報取得：" + new Date(lastLoaded).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
-    }
-  }
   function apiUrls() {
     var weather = new URL("https://api.open-meteo.com/v1/forecast");
     var sea = new URL("https://marine-api.open-meteo.com/v1/marine");
@@ -235,7 +117,7 @@
       url.searchParams.set("forecast_days","3");
     });
     weather.searchParams.set("wind_speed_unit","ms");
-    weather.searchParams.set("hourly","temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m");
+    weather.searchParams.set("hourly","temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,precipitation_probability");
     sea.searchParams.set("hourly","wave_height,wave_direction,wave_period");
     sea.searchParams.set("cell_selection","sea");
     return [weather,sea];
@@ -245,42 +127,34 @@
       .then(function (r) {if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
       .then(function (data) {if(!data.hourly || !Array.isArray(data.hourly.time))throw new Error("Hourly forecast unavailable");return data;});
   }
-  function refresh() {
-    if(loading) return;
-    loading=true;
-    status.textContent="時間別の予報を取得しています…";
-    var urls=apiUrls();
-    Promise.allSettled([readJson(urls[0]),readJson(urls[1])]).then(function(results) {
-      if (results[0].status==="fulfilled") meteo=results[0].value;
-      if (results[1].status==="fulfilled") marine=results[1].value;
-      if (!meteo && !marine) {
-        status.textContent="予報を取得できませんでした。通信環境を確認してページを再読み込みしてください。";
-      } else {
-        lastLoaded=Date.now();
-        status.textContent=results.every(function(r){return r.status==="fulfilled";})?"":"一部の予報を取得できませんでした。欠測項目は「—」と表示しています。";
-      }
-      render();
-    }).catch(function() {
-      status.textContent="予報取得時にエラーが発生しました。";
-    }).finally(function(){loading=false;});
+
+  function payload(){
+    return {days:Array.from({length:3},function(_,day){
+      var date=jstDate(day);
+      return {date:date,wave_source:"Open-Meteo（海況・気象モデル）",tide_source:"潮位観測所未設定",data_state:meteo||marine?"モデル予報":"予報データ未取得",
+        slots:Array.from({length:17},function(_,i){
+          var hour=i+4,key=date+"T"+String(hour).padStart(2,"0")+":00",w=forecastHour(meteo,key),m=forecastHour(marine,key),dir=num(w.wind_direction_10m);
+          return {hour:hour,wave_m:num(m.wave_height),period_s:num(m.wave_period),wind_ms:num(w.wind_speed_10m),
+            wind_arrow:dir===null?"": ["↓","↙","←","↖","↑","↗","→","↘"][Math.floor((dir+22.5)/45)%8],
+            wind_direction:dir===null?"":compass(dir),weather_icon:weatherIcon(num(w.weather_code),hour),
+            tide_cm:null,rain_mm:num(w.precipitation),rain_pct:num(w.precipitation_probability),temp_c:num(w.temperature_2m)};
+        })};
+    })};
   }
-  $("tw-prev").addEventListener("click",function () {
-    if(selectedDay===0) return;
-    selectedDay--;
-    selectedHour=7;
-    render();
-    scroller.scrollLeft=0;
-  });
-  $("tw-next").addEventListener("click",function () {
-    if(selectedDay===2) return;
-    selectedDay++;
-    selectedHour=7;
-    render();
-    scroller.scrollLeft=0;
-  });
+  var charts=window.KSGraphs.mount(root,payload());
+  function refresh(){
+    if(loading)return;loading=true;status.textContent="時間別予報を取得中";
+    var urls=apiUrls();
+    Promise.allSettled([readJson(urls[0]),readJson(urls[1])]).then(function(results){
+      if(results[0].status==="fulfilled")meteo=results[0].value;
+      if(results[1].status==="fulfilled")marine=results[1].value;
+      if(!meteo&&!marine)status.textContent="予報を取得できませんでした。再読み込みしてください。";
+      else if(results.every(function(r){return r.status==="fulfilled";})){lastLoaded=Date.now();status.textContent="";}
+      else status.textContent="一部の予報を取得できませんでした。未取得項目は「—」です。";
+      charts.update(payload());
+    }).catch(function(){status.textContent="予報取得時にエラーが発生しました。";}).finally(function(){loading=false;});
+  }
   window.addEventListener("pageshow",function(event){if(event.persisted&&Date.now()-lastLoaded>1800000)refresh();});
   document.addEventListener("visibilitychange",function(){if(!document.hidden&&Date.now()-lastLoaded>1800000)refresh();});
-  render();
-  requestAnimationFrame(keepSelectedHourVisible);
   refresh();
 })();
