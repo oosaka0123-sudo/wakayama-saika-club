@@ -5,7 +5,7 @@ const assert=require("node:assert/strict");
 const net=require("node:net");
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"wsc-contact-"));
- const pub=path.join(dir,"web","saika","contact-api"), priv=path.join(dir,"wsc-contact-private");
+ const pub=path.join(dir,"web","saika","contact-api"), priv=path.join(dir,"web","wsc-contact-private");
  fs.mkdirSync(pub,{recursive:true});fs.mkdirSync(priv,{recursive:true});
  fs.copyFileSync(path.join(__dirname,"../server/contact-api/index.php"),path.join(pub,"index.php"));
  const stub=path.join(dir,"mock.php");
