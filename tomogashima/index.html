@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>友ヶ島灯台｜5時〜17時の波高・風速予報グラフ｜和歌山雑賀クラブ</title>
-<meta name="description" content="友ヶ島灯台付近の5:00〜17:00の波高・周期・風向・風速・最大瞬間風速・天気を時間別に確認。波の縦棒と風の折れ線を重ねた海況予報グラフ。">
+<title>友ヶ島灯台｜4時〜20時の波高・風速予報グラフ｜和歌山雑賀クラブ</title>
+<meta name="description" content="友ヶ島灯台付近の4:00〜20:00の波高・周期・風向・風速・天気を時間別に確認。波の縦棒と風の折れ線を重ねた海況予報グラフ。">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#071927">
 <link rel="canonical" href="https://oosaka0123-sudo.github.io/wakayama-saika-club/tomogashima/">
@@ -15,15 +15,38 @@
 <link rel="stylesheet" href="../css/tomogashima-ten-day.css?v=20261121-a1">
 <script src="../js/main.js?v=20261119-share1" defer></script>
 <script src="../js/footer.js?v=20261128-privacy1" defer></script>
-<script src="../js/tomogashima.js?v=20261121-no-duplicate-weather" defer></script>
+<script src="../js/tomogashima.js?v=20261214-ksg1" defer></script>
 <script src="../js/tomogashima-ten-day.js?v=20261121-a1" defer></script>
 <script src="../js/tomogashima-windy.js?v=20261127-layerfix1" defer></script>
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="友ヶ島灯台 一日の波・風・天気｜和歌山雑賀クラブ">
-<meta property="og:description" content="波高の縦棒グラフと風速の折れ線グラフを重ね、5:00〜17:00の海況を時間別に表示。">
+<meta property="og:description" content="波高の縦棒グラフと風速の折れ線グラフを重ね、4:00〜20:00の海況を時間別に表示。">
 <meta property="og:url" content="https://oosaka0123-sudo.github.io/wakayama-saika-club/tomogashima/">
 <meta property="og:image" content="https://oosaka0123-sudo.github.io/wakayama-saika-club/assets/photos/21993.jpg">
+<style>
+.ksg{--bg:#082331;--grid:#345560;--wave:#0b9ab2;--wind:#f67a3a;--tide:#53d0df;--rain:#479be4;--red:#EF4444;--axis:48px;--col:40px;color:#edf5f6;background:var(--bg);font:12px/1.4 system-ui,sans-serif;min-width:0;width:100%;box-sizing:border-box}
+.ksg *{box-sizing:border-box}.ksg button{font:inherit;color:inherit;cursor:pointer}.ksg-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:10px}.ksg-tabs button{border:1px solid #496875;background:transparent;border-radius:20px;padding:9px 0}.ksg-tabs button[aria-pressed=true]{background:#13758a;border-color:#25b1cc}.ksg-legend{display:flex;align-items:center;gap:9px;padding:3px 2px 5px;color:#c4d3db;font-size:10px}.ksg-legend span{display:inline-flex;align-items:center;gap:4px}.ksg-legend i{width:9px;height:11px;border-radius:2px}.ksg-legend .line{width:17px;height:3px}.ksg-state{margin-left:auto;font-size:9px;color:#a1c2ce}.ksg-pair{display:grid;grid-template-columns:var(--axis) minmax(0,1fr);align-items:stretch}.ksg-axis{display:block;width:100%;background:var(--bg)}.ksg-scroll{overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none;overscroll-behavior-inline:contain}.ksg-scroll::-webkit-scrollbar{display:none}.ksg-scroll svg{display:block;max-width:none}.ksg-table-labels,.ksg-table-data{display:grid;grid-auto-rows:38px}.ksg-table-data{width:max-content;min-width:100%}.ksg-cell{display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;border-top:1px solid var(--grid);border-right:1px solid var(--grid);white-space:nowrap;padding:0 1px;font:11px/1.2 system-ui,sans-serif}.ksg-cell small{font-size:8px;color:#a1c2ce}.ksg-table-labels .ksg-cell{align-items:flex-start;padding-left:3px;color:#f67a54;font-weight:700}.ksg-table-data button{border-left:0;border-bottom:0;background:transparent;border-radius:0}.ksg-table-data button[aria-current=true]{background:#593e3d;box-shadow:inset 2px 0 #f45d43}.ksg-dir{color:#f67a3a;font-size:8px}.ksg-arrow{font-size:17px;color:#fff}.ksg-hint{text-align:right;color:#8fb5c4;font-size:9px;padding:2px}.ksg-tide-section{margin-top:12px;border-top:1px solid var(--grid);padding-top:8px}.ksg-events,.ksg-cycle{font-size:10px;color:#ffc08a;padding:3px 2px;overflow-wrap:anywhere}.ksg-credit{font-size:9px;color:#8fb5c4;padding:4px 2px}.ksg svg text{font-family:system-ui,sans-serif}.ksg button:focus-visible,.ksg-scroll:focus-visible{outline:2px solid #9aeaff;outline-offset:-2px}
+
+/* WSC integration: keep fixed axes and labels outside scrollable plots. */
+.tw-page .ksg{padding:8px 0;--axis:58px;max-width:100%}
+.tw-page .ksg-legend{flex-wrap:wrap;gap:5px 9px}
+.tw-page .ksg-state{margin-left:auto;white-space:normal}
+.tw-page .ksg-cell{font-size:11px}
+.tw-page .ksg-table-labels .ksg-cell{color:#c4d3db}
+.tw-page .ksg-axis{min-width:0}
+.tw-page .ksg-scroll{scrollbar-width:thin;scrollbar-color:#496875 #082331}
+.tw-page .ksg-scroll::-webkit-scrollbar{display:block;height:5px}
+.tw-page .ksg-scroll::-webkit-scrollbar-thumb{background:#496875}
+.tw-page .ksg-tide-section{margin-top:16px}
+.tw-page .ksg-tide-unavailable{font-size:11px;color:#c4d3db;margin:4px 2px}
+.tw-page .ksg-status{font-size:11px;color:#c4d3db;margin:4px 2px}
+.tw-page .ksg-status:empty{display:none}
+.tw-page .ksg-cell[data-over=true]{color:#EF4444;font-weight:800}
+.tw-page .ksg .ksg-table-data{min-width:0}
+.tw-page .ksg .ksg-tabs button{min-height:40px}
+.tw-page .ksg svg{max-width:none}
+</style>
 </head>
 <body class="tw-page">
 <a class="skip" href="#main">本文へ移動</a>
@@ -61,7 +84,7 @@
     <div class="tw-hero-content">
       <p class="tw-eyebrow">WSC / TOMOGASHIMA LIGHTHOUSE</p>
       <h1 id="tw-title">友ヶ島灯台 <span>一日の波・風・天気</span></h1>
-      <p class="tw-tagline">紀淡海峡｜5:00〜17:00の時間別予報</p>
+      <p class="tw-tagline">紀淡海峡｜4:00〜20:00の時間別予報</p>
       <p class="tw-image-caption">背景：和歌山周辺海域のイメージ写真</p>
     </div>
   </section>
@@ -70,35 +93,21 @@
       <div class="tw-daybar">
         <span class="tw-point">📍 友ヶ島灯台付近（紀淡海峡）</span>
       </div>
-      <div class="tw-date-nav tw-date-nav-chart" aria-label="予報日を切り替え">
-        <button id="tw-prev" type="button" aria-label="前日の予報へ">‹ <span>前日</span></button>
-        <h2 id="tw-date">予報日を読み込んでいます</h2>
-        <button id="tw-next" type="button" aria-label="翌日の予報へ"><span>翌日</span> ›</button>
-      </div>
-      <div class="tw-toolbar">
-        <div class="tw-heading"><span class="tw-heading-symbol" aria-hidden="true">🌊</span><div><h2>風と波の一日予報</h2><p>波高は水色の縦棒 ／ 風速はオレンジの折れ線</p></div></div>
-        <div class="tw-legend" aria-label="グラフの凡例"><span><i class="tw-legend-bar"></i>波高（m）</span><span><i class="tw-legend-line"></i>風速（m/s）</span></div>
-      </div>
-      <div class="tw-panel">
-        <div class="tw-hint"><span>← 横にスクロールして時間帯を確認 →</span><span id="tw-updated">取得中</span></div>
-        <p id="tw-status" class="tw-status" role="status" aria-live="polite">友ヶ島灯台付近の予報を取得しています…</p>
-        <div class="tw-scroller" id="tw-scroller" role="region" tabindex="0" aria-label="5時から17時までのグラフと時間別データ。横スクロールできます">
-          <div class="tw-rail">
-            <div class="tw-weather-strip" id="tw-weather-strip" aria-label="時間別の天気"></div>
-            <svg id="tw-combo-chart" viewBox="0 0 1080 330" role="img" aria-label="5時から17時の波高を縦棒、風速を折れ線で重ねたグラフ"></svg>
-            <table class="tw-table" aria-label="時間別の天気・波高・周期・風速・最大瞬間風速・風向">
-              <thead><tr id="tw-hours-row"><th scope="col">時刻</th></tr></thead>
-              <tbody>
-                <tr id="tw-wave-row"><th scope="row">波高（m）</th></tr>
-                <tr id="tw-period-row"><th scope="row">周期（秒）</th></tr>
-                <tr id="tw-wind-row"><th scope="row">風速（m/s）</th></tr>
-                <tr id="tw-gust-row"><th scope="row">最大瞬間（m/s）</th></tr>
-                <tr id="tw-direction-row"><th scope="row">風向</th></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <h2 class="tw-heading">風と波の一日予報</h2>
+<section class="ksg" id="ks-graphs" aria-label="時間別波・風・潮位・降水予報">
+ <nav class="ksg-tabs" aria-label="日付切替"><button type="button" data-day="0">今日</button><button type="button" data-day="1">明日</button><button type="button" data-day="2">明後日</button></nav>
+ <div class="ksg-legend"><span><i style="background:var(--wave)"></i>波高(m)</span><span><i style="background:var(--wind)"></i>風(m/s)</span><span class="ksg-state" data-state>予報データ未取得</span></div>
+ <p class="ksg-status" id="tw-status" role="status" aria-live="polite"></p>
+ <div class="ksg-pair"><svg class="ksg-axis" data-wave-axis aria-hidden="true"></svg><div class="ksg-scroll" data-scroll tabindex="0" aria-label="波・風グラフ"><svg data-wave role="img" aria-label="波高0〜3m、風速0〜15m/s。上限超過は赤"></svg></div></div>
+ <div class="ksg-hint">← 横にスワイプ →</div>
+ <div class="ksg-pair"><div class="ksg-table-labels" data-wave-labels></div><div class="ksg-scroll" data-scroll tabindex="0" aria-label="時間別の波・風表"><div class="ksg-table-data" data-wave-table></div></div></div>
+ <div class="ksg-tide-section">
+ <div class="ksg-legend"><span>潮位<i class="line" style="background:var(--tide)"></i></span><span>降水量<i style="background:var(--rain)"></i></span><span class="ksg-state" data-rain-state></span></div>
+ <div class="ksg-pair"><svg class="ksg-axis" data-tide-axis aria-hidden="true"></svg><div class="ksg-scroll" data-scroll tabindex="0" aria-label="潮位・降水グラフ"><svg data-tide role="img" aria-label="潮位cmと降水量mmは独立スケール"></svg></div></div>
+ <div class="ksg-pair"><div class="ksg-table-labels" data-tide-labels></div><div class="ksg-scroll" data-scroll tabindex="0" aria-label="潮位・降水の時間別表"><div class="ksg-table-data" data-tide-table></div></div></div>
+ <p class="ksg-tide-unavailable">潮位観測所未設定・潮位未取得（<a href="#tw-current-title">MIRC潮流予測</a>は別情報）。</p><div class="ksg-cycle" data-cycle></div><div class="ksg-events" data-events></div><div class="ksg-credit" data-credit></div>
+ </div>
+</section>
       <section class="td10" aria-labelledby="td10-title">
         <header class="td10-head">
           <h2 id="td10-title">🗓 10日間の海況予報</h2>
@@ -185,7 +194,7 @@
         </div>
         <a class="tw-current-link" href="http://weather-gpv.info/" target="_blank" rel="noopener noreferrer" aria-label="GPV気象予報を新しいタブで開く。MSMの近畿エリアを選択してください">GPV気象予報を見る <span aria-hidden="true">↗</span></a>
       </section>
-      <p class="tw-disclaimer">※ 友ヶ島灯台の実測値ではなく、Open-Meteoが提供する付近の気象・海況モデル予報です。沖合の格子点の値であり、航路・港内・釣り場の現況と異なります。出航前は必ず<a href="https://www.jma.go.jp/bosai/" target="_blank" rel="noopener noreferrer">気象庁の警報・注意報</a>と現地情報をご確認ください。データ：<a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Open-Meteo</a>／<a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noopener noreferrer">Marine Weather API</a>。</p>
+      <p class="tw-disclaimer">Open-Meteoのモデル予報（実測ではありません）。出航前は<a href="https://www.jma.go.jp/bosai/" target="_blank" rel="noopener noreferrer">気象庁の警報・注意報</a>と現地情報を必ず確認してください。</p>
       <p class="tw-return"><a href="../#sea-forecast">← トップページの天気欄へ戻る</a></p>
     </div>
   </section>
