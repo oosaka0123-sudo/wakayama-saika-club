@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+ini_set('display_errors', '0');
 // Dedicated contact endpoint; never load LINE API files.
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
@@ -11,13 +12,13 @@ function respond(int $status, array $data): void {
     exit;
 }
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if ($origin !== 'https://oosaka0123-sudo.github.io' && $origin !== 'https://saika.rss7.net') {
+$method = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($origin !== 'https://oosaka0123-sudo.github.io' && $origin !== 'https://saika.rss7.net' && !($origin === '' && $method === 'GET')) {
     respond(403, ['ok'=>false]);
 }
-header('Access-Control-Allow-Origin: '.$origin);
+if ($origin !== '') { header('Access-Control-Allow-Origin: '.$origin); }
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
-$method = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
 if (!in_array($method, ['GET','POST'], true)) { respond(405,['ok'=>false]); }
 // Configuration lives outside the saika public directory, not in Git.
@@ -36,6 +37,7 @@ $ready = ($config['enabled'] ?? false) === true && validAddress($to) && validAdd
 if (!$ready) { respond(503,['ok'=>false,'ready'=>false]); }
 if ($method === 'GET') { respond(200,['ok'=>true,'ready'=>true]); }
 if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') { respond(415,['ok'=>false]); }
+if (isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > 20000) { respond(413,['ok'=>false]); }
 $raw = file_get_contents('php://input', false, null, 0, 20001);
 if ($raw === false || strlen($raw)>20000) { respond(413,['ok'=>false]); }
 $data = json_decode($raw,true);
