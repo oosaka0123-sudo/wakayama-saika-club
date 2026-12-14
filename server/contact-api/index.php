@@ -22,7 +22,7 @@ header('Access-Control-Allow-Headers: Content-Type');
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
 if (!in_array($method, ['GET','POST'], true)) { respond(405,['ok'=>false]); }
 // Configuration lives outside the saika public directory, not in Git.
-$configPath = dirname(__DIR__, 3).'/wsc-contact-private/config.php';
+$configPath = dirname(__DIR__, 2).'/wsc-contact-private/config.php';
 $config = is_file($configPath) ? require $configPath : [];
 if (!is_array($config)) { $config = []; }
 $to = $config['to'] ?? '';
