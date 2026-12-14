@@ -17,7 +17,7 @@
     busy=true;button.disabled=true;
     show("送信中です…",false);
     try{
-      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"omit",cache:"no-store"});
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(15000)});
       if(response.status===429){show("送信回数の上限です。時間をおいて再度お試しください。",false);return;}
       if(response.status===422){show("入力内容を確認してください。",false);return;}
       if(!response.ok)throw Error("send");
@@ -27,8 +27,8 @@
     }catch(e){show("送信完了を確認できませんでした。重複送信にご注意のうえ、時間をおいて再度お試しください。",false);}
     finally{busy=false;button.disabled=false;}
   });
-  fetch(endpoint,{method:"GET",credentials:"omit",cache:"no-store"})
+  fetch(endpoint,{method:"GET",credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(10000)})
     .then(async r=>{if(!r.ok)throw Error("not ready");return r.json();})
     .then(result=>{if(result.ready!==true)return;ready=true;fields.disabled=false;show("お問い合わせを受け付けています。必要事項を入力して送信してください。",true);})
-    .catch(()=>{ /* fail closed: disabled until server is ready */ });
+    .catch(()=>{show("現在、フォームの受付を停止しています。時間をおいてお試しください。",false);});
 })();
