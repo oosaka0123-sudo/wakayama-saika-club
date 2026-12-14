@@ -1,4 +1,2 @@
-/* 管理用：Formspreeで取得したフォーム送信先URLのみを設定してください。
-   例 https://formspree.io/f/abcdefgh
-   受信用メールアドレスやAPIキーはここに書かないでください。 */
-window.WSC_FORM_ENDPOINT = "";
+/* ロリポップの公開API。受信先メールアドレスはサーバーの非公開設定のみ。 */
+window.WSC_FORM_ENDPOINT = "https://saika.rss7.net/contact-api/index.php";
