@@ -47,17 +47,18 @@ window.KSGraphs=(()=>{
    let run=[];const flush=()=>{if(run.length>1){const points=run.map(i=>`${x(i)} ${yt(levels[i])}`);add(s,'path',{d:`M${x(run[0])} ${bottom} L${points.join(' L')} L${x(run.at(-1))} ${bottom} Z`,fill:C.tide,opacity:.10})}run=[]};levels.forEach((v,i)=>v===null?flush():run.push(i));flush();
    pathRuns(s,levels,x,yt,C.tide);line(s,x(selected),32,x(selected),bottom,{stroke:'#fff','stroke-dasharray':'3 6',opacity:.65});
    for(const [kind,list,color] of [['満潮',hi,'#f6aa65'],['干潮',lo,'#f4dc9d']])for(const e of list){const [hh,mm]=e.time.split(':').map(Number),hour=hh+mm/60;if(hour<4||hour>20)continue;const xx=col*(hour-4+.5),yy=yt(num(e.height_cm)),labelY=yy<76?yy+15:yy-18;add(s,'circle',{cx:xx,cy:yy,r:3.8,fill:color,stroke:'#082331'});text(s,xx,labelY,kind,{fill:color});text(s,xx,labelY+10,e.time,{fill:color,'font-size':8.5})}
-   if(day===0){const [hh,mm]=timeFmt.format(new Date()).split(':').map(Number),hour=hh+mm/60;if(hour>=4&&hour<=20){const idx=Math.min(15,Math.floor(hour)-4),fraction=hour-(idx+4),v=levels[idx],next=levels[idx+1];if(v!==null&&next!==null){const xx=col*(hour-4+.5),yy=yt(v+(next-v)*fraction);add(s,'circle',{cx:xx,cy:yy,r:5.5,fill:'#f43827',stroke:'#fff','stroke-width':2})}}}
+   if(day===0){const [hh,mm]=timeFmt.format(new Date()).split(':').map(Number),hour=hh+mm/60;if(hour>=4&&hour<=20){const idx=Math.min(15,Math.floor(hour)-4),fraction=hour-(idx+4),v=levels[idx],next=levels[idx+1];if(v!==null&&next!==null){const xx=col*(hour-4+.5),yy=yt(v+(next-v)*fraction);add(s,'circle',{cx:xx,cy:yy,r:5.5,fill:'#EF4444',stroke:'#fff','stroke-width':2,'data-now-tide':'true'})}}}
    const v=slots[selected],left=Math.max(1,Math.min(w-125,x(selected)-62));for(const [dx,bw,bg,value] of [[0,58,'#5bd0e1',v.tide_cm===null?'—':fmt(v.tide_cm,0)+'cm'],[62,62,'#77b8f3',v.rain_mm===null?'—':fmt(v.rain_mm)+'mm']]){add(s,'rect',{x:left+dx,y:5,width:bw,height:24,rx:5,fill:bg});text(s,left+dx+bw/2,21,value,{fill:'#062a37','font-weight':700,'font-size':11})}if(v.tide_cm!==null)add(s,'circle',{cx:x(selected),cy:yt(v.tide_cm),r:4.3,fill:C.tide,stroke:'#fff','stroke-width':1.6});
+   const nowMarker=s.querySelector('[data-now-tide]');if(nowMarker)s.append(nowMarker);
    const available=rain.filter(v=>v!==null);q('[data-rain-state]').textContent=!available.length?'降水データ未取得':`${available.length===slots.length?'表示範囲合計':'取得済み分合計'} ${fmt(available.reduce((a,b)=>a+b,0))}mm${available.length===slots.length?'':`（${available.length}/${slots.length}時間）`}`;
-   q('[data-cycle]').textContent='潮回り：'+(current.tide_cycle||'—');const list=a=>a.map(e=>`${e.time} ${e.height_cm}cm`).join('・')||'—';q('[data-events]').textContent=`${current.date||''}　満潮 ${list(hi)}　干潮 ${list(lo)}`;
+   q('[data-cycle]').textContent='潮回り（目安）：'+(current.tide_cycle||'—');const list=a=>a.map(e=>`${e.time} ${e.height_cm}cm`).join('・')||'—';q('[data-events]').textContent=`${current.date||''}　満潮 ${list(hi)}　干潮 ${list(lo)}`+(full.length===24?'':'　潮位データ未取得');
   }
   function redraw(){const left=views[0].scrollLeft;waveChart();tideChart();table(q('[data-wave-labels]'),q('[data-wave-table]'),[['時刻','',clock],['波高','m',s=>fmt(s.wave_m)],['周期','秒',s=>fmt(s.period_s)],['風速','m/s',s=>fmt(s.wind_ms)],['風向','',s=>stack(s.wind_arrow,s.wind_direction,'direction')]]);table(q('[data-tide-labels]'),q('[data-tide-table]'),[['時刻','',clock],['潮位','cm',s=>fmt(s.tide_cm,0)],['降水','mm',s=>fmt(s.rain_mm)],['確率','%',s=>fmt(s.rain_pct,0)],['気温','℃',s=>fmt(s.temp_c)]]);scrollToAll(left)}
   function loadDay(reset=true){const key=dateKey(new Date(Date.now()+day*86400000));current=(Array.isArray(data.days)?data.days:[]).find(d=>d.date===key)||{date:key};const byHour=new Map((Array.isArray(current.slots)?current.slots:[]).map(s=>[Number(s.hour),s]));slots=Array.from({length:17},(_,i)=>{const hour=i+4,v=byHour.get(hour)||{};const p=nonneg(v.rain_pct);return {...v,hour,wave_m:nonneg(v.wave_m),period_s:nonneg(v.period_s),wind_ms:nonneg(v.wind_ms),tide_cm:num(v.tide_cm??current.tide_hourly_cm?.[hour]),rain_mm:nonneg(v.rain_mm),rain_pct:p!==null&&p<=100?p:null,temp_c:num(v.temp_c)}});col=Math.max(40,Math.floor((root.clientWidth-axis)/17));root.style.setProperty('--col',col+'px');w=slots.length*col;
    if(reset){const hh=Number(timeFmt.format(new Date()).split(':')[0]);selected=day===0?Math.min(16,Math.max(0,hh-4)):0}root.querySelectorAll('[data-day]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.day)===day)));q('[data-state]').textContent=current.date+' '+(current.data_state|| (slots.some(s=>s.wave_m!==null||s.wind_ms!==null)?'モデル予報':'予報データ未取得'));q('[data-credit]').textContent=[current.wave_source,current.tide_source].filter(Boolean).join(' ／ ');redraw();if(reset)scrollToAll(Math.max(0,(selected-2)*col))}
   views.forEach(v=>{on(v,'scroll',()=>{if(!sync)scrollToAll(v.scrollLeft)},{passive:true});on(v,'keydown',e=>{if(e.target!==v||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();selected=e.key==='Home'?0:e.key==='End'?16:Math.max(0,Math.min(16,selected+(e.key==='ArrowRight'?1:-1)));redraw();scrollToAll(Math.max(0,(selected-2)*col))})});
   on(root,'click',e=>{const d=e.target.closest('[data-day]'),b=e.target.closest('[data-index]'),g=e.target.closest('[data-wave],[data-tide]');if(d){day=Number(d.dataset.day);loadDay();return}if(b){selected=Number(b.dataset.index);redraw();return}if(g){const pos=e.clientX-g.getBoundingClientRect().left;selected=Math.max(0,Math.min(16,Math.floor(pos/col)));redraw()}});
-  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>loadDay(false)):null;if(observer)observer.observe(root);loadDay();const api={update(p){data=p||{};loadDay(false)},destroy(){abort.abort();if(observer)observer.disconnect();cancelAnimationFrame(raf);delete root.__ksg}};root.__ksg=api;return api;
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>loadDay(false)):null;if(observer)observer.observe(root);const markerTimer=setInterval(()=>{if(day===0&&!document.hidden)tideChart()},60000);loadDay();const api={update(p){data=p||{};loadDay(false)},destroy(){abort.abort();clearInterval(markerTimer);if(observer)observer.disconnect();cancelAnimationFrame(raf);delete root.__ksg}};root.__ksg=api;return api;
  }
  return {mount};
 })();
@@ -66,13 +67,14 @@ window.KSGraphs=(()=>{
 // graphs.update(normalizedForecast); // 既存の更新処理から呼ぶ
 
 
-/* WSC adapter: existing Open-Meteo marine/weather sources; no tide station configured. */
+/* WSC adapter: existing Open-Meteo sources and locally stored JMA Wakayama astronomical tide predictions. */
 (function(){
   "use strict";
   var root=document.getElementById("ks-graphs");
   if(!root)return;
   var status=document.getElementById("tw-status");
   var meteo=null,marine=null,lastLoaded=0,loading=false;
+  var tideYears=new Map(),tidePending=new Map();
   function jstDate(days){return new Date(Date.now()+(9+24*days)*3600000).toISOString().slice(0,10);}
   function num(value) {
     return typeof value === "number" && isFinite(value) ? value : null;
@@ -128,21 +130,60 @@ window.KSGraphs=(()=>{
       .then(function (data) {if(!data.hourly || !Array.isArray(data.hourly.time))throw new Error("Hourly forecast unavailable");return data;});
   }
 
+  // Same locally calculated lunisolar approximation as KS; not a JMA classification.
+  function tideCycleForDate(target){
+    try{
+      const lunar=new Intl.DateTimeFormat("en-US-u-ca-chinese",{timeZone:"Asia/Tokyo",day:"numeric"})
+        .formatToParts(new Date(target+"T12:00:00+09:00"));
+      const day=Number(lunar.find(p=>p.type==="day")?.value);
+      if(!Number.isInteger(day)||day<1||day>30)return "—";
+      if([29,30,1,2,14,15,16,17].includes(day))return "大潮";
+      if([7,8,9,22,23,24].includes(day))return "小潮";
+      if([10,25].includes(day))return "長潮";
+      if([11,26].includes(day))return "若潮";
+      return "中潮";
+    }catch{return "—";}
+  }
+  function loadTideYear(year){
+    if(tideYears.has(year))return Promise.resolve();
+    if(tidePending.has(year))return tidePending.get(year);
+    var promise=fetch(new URL("data/WY-"+year+".json",document.baseURI),{credentials:"same-origin"})
+      .then(function(r){if(!r.ok)throw new Error("Tide HTTP "+r.status);return r.json();})
+      .then(function(raw){
+        if(raw.station_id!=="WY"||raw.year!==Number(year)||raw.unit!=="cm"||raw.datum!=="気象庁潮位表基準面"||raw.observation!==false||!Array.isArray(raw.days))throw new Error("Tide station mismatch");
+        var days=new Map();
+        raw.days.forEach(function(d){
+          if(d&&typeof d.date==="string"&&d.date.startsWith(year+"-")&&Array.isArray(d.hourly_cm)&&d.hourly_cm.length===24&&d.hourly_cm.every(Number.isFinite))days.set(d.date,d);
+        });
+        if(!days.size)throw new Error("No tide days");
+        tideYears.set(year,days);
+      }).finally(function(){tidePending.delete(year);});
+    tidePending.set(year,promise);
+    return promise;
+  }
+  function refreshTides(){
+    var years=Array.from(new Set([0,1,2].map(function(day){return jstDate(day).slice(0,4);})));
+    years.forEach(function(year){
+      if(tideYears.has(year)||tidePending.has(year))return;
+      loadTideYear(year).then(function(){charts.update(payload());}).catch(function(){charts.update(payload());});
+    });
+  }
   function payload(){
     return {days:Array.from({length:3},function(_,day){
-      var date=jstDate(day);
-      return {date:date,wave_source:"Open-Meteo（海況・気象モデル）",tide_source:"潮位観測所未設定",data_state:meteo||marine?"モデル予報":"予報データ未取得",
+      var date=jstDate(day), tide=tideYears.get(date.slice(0,4))?.get(date);
+      return {date:date,wave_source:"Open-Meteo（海況・気象モデル）",tide_source:tide?"気象庁・和歌山（WY）天文潮位":"和歌山（WY）潮位データ未取得",tide_hourly_cm:tide?.hourly_cm??[],high:tide?.high??[],low:tide?.low??[],tide_cycle:tideCycleForDate(date),data_state:meteo||marine?"モデル予報":"予報データ未取得",
         slots:Array.from({length:17},function(_,i){
           var hour=i+4,key=date+"T"+String(hour).padStart(2,"0")+":00",w=forecastHour(meteo,key),m=forecastHour(marine,key),dir=num(w.wind_direction_10m);
           return {hour:hour,wave_m:num(m.wave_height),period_s:num(m.wave_period),wind_ms:num(w.wind_speed_10m),
             wind_arrow:dir===null?"": ["↓","↙","←","↖","↑","↗","→","↘"][Math.floor((dir+22.5)/45)%8],
             wind_direction:dir===null?"":compass(dir),weather_icon:weatherIcon(num(w.weather_code),hour),
-            tide_cm:null,rain_mm:num(w.precipitation),rain_pct:num(w.precipitation_probability),temp_c:num(w.temperature_2m)};
+            tide_cm:num(tide?.hourly_cm[hour]),rain_mm:num(w.precipitation),rain_pct:num(w.precipitation_probability),temp_c:num(w.temperature_2m)};
         })};
     })};
   }
   var charts=window.KSGraphs.mount(root,payload());
   function refresh(){
+    refreshTides();
     if(loading)return;loading=true;status.textContent="時間別予報を取得中";
     var urls=apiUrls();
     Promise.allSettled([readJson(urls[0]),readJson(urls[1])]).then(function(results){
