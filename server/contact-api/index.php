@@ -21,7 +21,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? '';
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
 if (!in_array($method, ['GET','POST'], true)) { respond(405,['ok'=>false]); }
 // Configuration lives outside the saika public directory, not in Git.
-$configPath = dirname(__DIR__, 2).'/wsc-contact-private/config.php';
+$configPath = dirname(__DIR__, 3).'/wsc-contact-private/config.php';
 $config = is_file($configPath) ? require $configPath : [];
 if (!is_array($config)) { $config = []; }
 $to = $config['to'] ?? '';
@@ -35,7 +35,7 @@ $ready = ($config['enabled'] ?? false) === true && validAddress($to) && validAdd
     && is_writable(dirname($configPath));
 if (!$ready) { respond(503,['ok'=>false,'ready'=>false]); }
 if ($method === 'GET') { respond(200,['ok'=>true,'ready'=>true]); }
-if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) { respond(415,['ok'=>false]); }
+if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') { respond(415,['ok'=>false]); }
 $raw = file_get_contents('php://input', false, null, 0, 20001);
 if ($raw === false || strlen($raw)>20000) { respond(413,['ok'=>false]); }
 $data = json_decode($raw,true);
