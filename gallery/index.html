@@ -213,6 +213,9 @@ layout: none
           {%- if filename == photo.name and allowed_extensions contains extension -%}
             {%- assign photo_number = photo_number | plus: 1 -%}
             {%- assign photo_title = photo.name | remove: photo.extname | replace: '_', ' ' | replace: '-', ' ' -%}
+            {%- if photo.name == '20261206-club.webp' -%}
+              {%- assign photo_title = '12月6日　クラブ忘年会｜顧問の和歌山市長がご参加されました。' -%}
+            {%- endif -%}
             {%- assign photo_url = photo.name | url_encode | replace: '+', '%20' -%}
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="{{ photo_number | minus: 1 }}" aria-label="{{ photo_title | escape }}の写真を拡大">
