@@ -1,0 +1,42 @@
+name: Gallery photo upload checks
+on:
+  push:
+    branches: [feat/gallery-photo-admin-20261219]
+    paths:
+      - 'server/gallery-api/**'
+      - 'js/gallery.js'
+      - 'gallery/**'
+      - 'tests/gallery*.cjs'
+      - '.github/workflows/gallery-ci.yml'
+  pull_request:
+    paths:
+      - 'server/gallery-api/**'
+      - 'js/gallery.js'
+      - 'gallery/**'
+      - 'tests/gallery*.cjs'
+      - '.github/workflows/gallery-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify runtime
+        run: |
+          php -v
+          if ! php -r 'exit(extension_loaded("gd") && extension_loaded("mbstring") ? 0 : 1);'; then
+            sudo apt-get update
+            sudo apt-get install -y php-gd php-mbstring
+          fi
+          php -r 'exit(extension_loaded("gd") && extension_loaded("mbstring") ? 0 : 1);'
+          node --version
+      - name: Lint and test
+        run: |
+          php -l server/gallery-api/index.php
+          node --check js/gallery.js
+          node tests/gallery-unit.cjs
+          node tests/gallery-api.cjs
