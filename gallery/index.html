@@ -1,3 +1,17 @@
+---
+layout: none
+---
+{%- assign uploads = site.static_files | sort: 'name' -%}
+{%- assign allowed_extensions = '.jpg,.jpeg,.png,.webp' | split: ',' -%}
+{%- assign photo_total = 6 -%}
+{%- for photo in uploads -%}
+  {%- assign filename = photo.path | remove_first: '/assets/gallery-uploads/' -%}
+  {%- assign extension = photo.extname | downcase -%}
+  {%- if filename == photo.name and allowed_extensions contains extension -%}
+    {%- assign photo_total = photo_total | plus: 1 -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- capture total_display -%}{% if photo_total < 10 %}0{% endif %}{{ photo_total }}{%- endcapture -%}
 <!doctype html>
 <html lang="ja">
 <head>
@@ -142,8 +156,8 @@
       <p class="album-kicker">WAKAYAMA SAIKA CLUB <span>/</span> PHOTO GALLERY</p>
       <h1>SEA.<br><em>MOMENTS.</em></h1>
       <p class="album-title-ja">フォトギャラリー</p>
-      <p class="album-intro">海に集う船、仲間と過ごすひととき。<br>新たに掲載する6枚の実写真を紹介します。</p>
-      <div class="album-hero-footer"><span>NEW PHOTO COLLECTION</span><span>06 PHOTOS</span></div>
+      <p class="album-intro">海に集う船、仲間と過ごすひととき。<br>クラブの活動や海の風景を写真で紹介します。</p>
+      <div class="album-hero-footer"><span>NEW PHOTO COLLECTION</span><span>{{ total_display }} PHOTOS</span></div>
     </div>
   </section>
   <section class="album-content" id="photos" aria-labelledby="photos-title">
@@ -153,47 +167,64 @@
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="0" aria-label="釣果の計測風景の写真を拡大">
             <span class="photo-image"><img src="../assets/photos/21988.jpg" width="1536" height="1152" loading="eager" decoding="async" alt="屋外のテーブルで魚を計測する人たち"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">CLUB LIFE</span><span class="photo-num">01 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">CLUB LIFE</span><span class="photo-num">01 / {{ total_display }}</span></span>
             <span class="photo-name">釣果の計測風景</span>
           </button>
         </li>
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="1" aria-label="海岸沿いの白い釣り船の写真を拡大">
             <span class="photo-image"><img src="../assets/photos/21996.jpg" width="1536" height="1152" loading="lazy" decoding="async" alt="岩肌が見える海岸沿いを進む白い釣り船"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">02 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">02 / {{ total_display }}</span></span>
             <span class="photo-name">海岸沿いの白い釣り船</span>
           </button>
         </li>
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="2" aria-label="屋外での集まりの写真を拡大">
             <span class="photo-image"><img src="../assets/photos/21997.jpg" width="1536" height="1152" loading="lazy" decoding="async" alt="屋外で集まって話をする人たち"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">CLUB LIFE</span><span class="photo-num">03 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">CLUB LIFE</span><span class="photo-num">03 / {{ total_display }}</span></span>
             <span class="photo-name">釣り大会風景</span>
           </button>
         </li>
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="3" aria-label="沖に浮かぶキャビン付きの船の写真を拡大">
             <span class="photo-image"><img src="../assets/photos/21998.jpg" width="1536" height="1152" loading="lazy" decoding="async" alt="船上に人がいる白いキャビン付き釣り船"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">04 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">04 / {{ total_display }}</span></span>
             <span class="photo-name">沖に浮かぶキャビン付きの船</span>
           </button>
         </li>
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="4" aria-label="青い海と帆を備えた船の写真を拡大">
             <span class="photo-image"><img src="../assets/photos/22010.jpg" width="1536" height="1152" loading="lazy" decoding="async" alt="背景に岬が見える海で帆を備えた白い船"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">05 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">05 / {{ total_display }}</span></span>
             <span class="photo-name">青い海と帆を備えた船</span>
           </button>
         </li>
         <li class="photo-card">
           <button class="photo-open" type="button" data-index="5" aria-label="青い帆の船の写真を拡大">
             <span class="photo-image"><img src="../assets/photos/22013.jpg" width="1536" height="1152" loading="lazy" decoding="async" alt="青い三角形の帆を立てて海上を進む白い船"><span class="photo-zoom" aria-hidden="true">＋</span></span>
-            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">06 / 06</span></span>
+            <span class="photo-meta"><span class="photo-tag">ON THE SEA</span><span class="photo-num">06 / {{ total_display }}</span></span>
             <span class="photo-name">青い帆の船</span>
           </button>
         </li>
+        {%- assign photo_number = 6 -%}
+        {%- for photo in uploads -%}
+          {%- assign filename = photo.path | remove_first: '/assets/gallery-uploads/' -%}
+          {%- assign extension = photo.extname | downcase -%}
+          {%- if filename == photo.name and allowed_extensions contains extension -%}
+            {%- assign photo_number = photo_number | plus: 1 -%}
+            {%- assign photo_title = photo.name | remove: photo.extname | replace: '_', ' ' | replace: '-', ' ' -%}
+            {%- assign photo_url = photo.name | url_encode | replace: '+', '%20' -%}
+        <li class="photo-card">
+          <button class="photo-open" type="button" data-index="{{ photo_number | minus: 1 }}" aria-label="{{ photo_title | escape }}の写真を拡大">
+            <span class="photo-image"><img src="../assets/gallery-uploads/{{ photo_url | escape }}" loading="lazy" decoding="async" alt="{{ photo_title | escape }}"><span class="photo-zoom" aria-hidden="true">＋</span></span>
+            <span class="photo-meta"><span class="photo-tag">CLUB PHOTO</span><span class="photo-num">{% if photo_number < 10 %}0{% endif %}{{ photo_number }} / {{ total_display }}</span></span>
+            <span class="photo-name">{{ photo_title | escape }}</span>
+          </button>
+        </li>
+          {%- endif -%}
+        {%- endfor -%}
       </ol>
-      <p class="album-note">写真の撮影日、船名および活動名は資料で確認できていないため、推測による表記はしていません。</p>
+      <p class="album-note">従来の写真は撮影日、船名および活動名が資料で確認できていないため、推測による表記はしていません。</p>
       <div class="album-bottom"><span>WAKAYAMA SAIKA CLUB / PHOTO ARCHIVE</span><a href="../" class="album-home">トップページへ戻る <span aria-hidden="true">↗</span></a></div>
     </div>
   </section>

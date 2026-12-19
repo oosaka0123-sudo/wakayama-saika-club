@@ -23,7 +23,7 @@
 | トップ | `index.html`, `css/style.css`, `css/premium.css`, `js/main.js` |
 | クラブ紹介 | `about/index.html`, `css/about.css` |
 | 釣果情報 | `catch/index.html`, `css/catch.css`, `js/catch.js`, `js/catch-config.js` |
-| フォトギャラリー | `gallery/index.html`, `css/gallery.css`, `js/gallery.js`, `assets/photos/` |
+| フォトギャラリー | `gallery/index.html`, `css/gallery.css`, `js/gallery.js`, `assets/photos/`（既存写真）, `assets/gallery-uploads/`（追加写真） |
 | 友ヶ島灯台の海況 | `tomogashima/index.html`, `css/tomogashima*.css`, `js/tomogashima*.js` |
 | お問い合わせ | `contact/index.html`, `css/contact.css`, `js/contact*.js` |
 | 入会案内 | `join/index.html`, `css/join.css` |
@@ -49,6 +49,10 @@
 - LINE投稿側の公開API URLは `js/catch-config.js` に記載。ロリポップ管理画面の管理者パスワードの再設定方法は未確定。
 - フォトギャラリー1枚目は `assets/photos/21988.jpg` で表示名「釣果の計測風景」。ユーザーから変更希望があったが、何をどう変更するか未確定。依頼内容を確認せず変更しない。
 - LINE釣果投稿機能の本番E2E検証は未完了。画面やリンクが存在することだけで「稼働中」と断定しない。
+
+## 写真追加（GitHubのみ）
+
+新しい写真は `assets/gallery-uploads/` 直下へ追加すると、GitHub PagesのJekyllビルド時に既存6枚の後ろへ自動で表示されます。元の写真、LINE用API、ロリポップは変更不要です。画像の登録・承認・公開確認手順は [PHOTO-UPLOAD.md](PHOTO-UPLOAD.md) を参照してください。
 
 ## 6. 編集と公開の手順
 1. GitHubの最新 `main`、対象ファイル、未マージPRを読む。

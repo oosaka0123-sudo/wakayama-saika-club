@@ -1,0 +1,46 @@
+name: Gallery GitHub photo build checks
+on:
+  push:
+    branches: [feat/github-gallery-uploads-20261219]
+    paths:
+      - 'gallery/**'
+      - 'assets/gallery-uploads/**'
+      - 'tests/github-gallery-build.py'
+      - '.github/workflows/github-gallery-check.yml'
+  pull_request:
+    paths:
+      - 'gallery/**'
+      - 'assets/gallery-uploads/**'
+      - 'tests/github-gallery-build.py'
+      - '.github/workflows/github-gallery-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Use a temp copy so fixture photos are never merged or published.
+      - name: Prepare isolated source fixtures
+        run: |
+          mkdir -p /tmp/wsc-gallery-source
+          cp -a gallery assets /tmp/wsc-gallery-source/
+          rm -rf /tmp/wsc-gallery-source/assets/gallery-uploads
+          mkdir -p /tmp/wsc-gallery-source/assets/gallery-uploads/nested
+          cp assets/photos/21988.jpg '/tmp/wsc-gallery-source/assets/gallery-uploads/2026-12-19 <写真>&#.JPG'
+          cp assets/photos/21988.jpg '/tmp/wsc-gallery-source/assets/gallery-uploads/2026-12-19 海の写真.jpg'
+          cp assets/photos/21988.jpg /tmp/wsc-gallery-source/assets/gallery-uploads/nested/not-listed.jpg
+          printf ignored > /tmp/wsc-gallery-source/assets/gallery-uploads/not-listed.txt
+          mkdir .gallery-ci-source
+          cp -a /tmp/wsc-gallery-source/. .gallery-ci-source/
+      - name: Build actual GitHub Pages-compatible output
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./.gallery-ci-source
+          destination: ./_gallery-ci-output
+          token: ${{ github.token }}
+      - name: Verify generated gallery
+        run: python3 tests/github-gallery-build.py _gallery-ci-output/gallery/index.html
